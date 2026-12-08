@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
-import { Menu, Send, Sparkles } from 'lucide-react'
+import api from '../../utils/api'
+import { Menu, Paperclip, Send, Sparkles } from 'lucide-react'
 
 import Sidebar from '../../components/Sidebar'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
-const USER_ID = 'demo-student'
 const WELCOME_MESSAGE = {
   id: 'welcome',
   role: 'assistant',
-  content: 'Hi Praveen! I’m Saarthi, your campus assistant. What can I help you with today?',
+  content: 'Hi! I’m Saarthi, your campus assistant. What can I help you with today?',
 }
 
 function getErrorMessage(error, fallback) {
@@ -25,19 +24,24 @@ export default function ChatPage() {
   const [activeThreadId, setActiveThreadId] = useState(null)
   const [messages, setMessages] = useState([WELCOME_MESSAGE])
   const [question, setQuestion] = useState('')
+  const [uploadedFileName, setUploadedFileName] = useState('')
+  const [documentId, setDocumentId] = useState(null)
+  const [documentIdsByThread, setDocumentIdsByThread] = useState({})
+  const [isUploading, setIsUploading] = useState(false)
   const [isTyping, setIsTyping] = useState(false)
   const [isLoadingHistory, setIsLoadingHistory] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [error, setError] = useState('')
   const [historyError, setHistoryError] = useState('')
   const listRef = useRef(null)
+  const fileInputRef = useRef(null)
   const historyRequestRef = useRef(null)
 
   useEffect(() => {
     let isMounted = true
 
-    axios
-      .get(`${API_URL}/threads/${encodeURIComponent(USER_ID)}`)
+    api
+      .get('/threads')
       .then(({ data }) => {
         if (isMounted) setThreads(data)
       })
@@ -59,9 +63,7 @@ export default function ChatPage() {
 
   async function refreshThreads() {
     try {
-      const { data } = await axios.get(
-        `${API_URL}/threads/${encodeURIComponent(USER_ID)}`,
-      )
+      const { data } = await api.get('/threads')
       setThreads(data)
       setHistoryError('')
     } catch (requestError) {
@@ -75,31 +77,31 @@ export default function ChatPage() {
     setActiveThreadId(null)
     setMessages([WELCOME_MESSAGE])
     setQuestion('')
+    setUploadedFileName('')
+    setDocumentId(null)
     setError('')
     setIsLoadingHistory(false)
     setSidebarOpen(false)
   }
 
   async function selectThread(threadId) {
-    if (isTyping) return
+    if (isTyping || isUploading) return
 
     historyRequestRef.current?.abort()
     const controller = new AbortController()
     historyRequestRef.current = controller
     setActiveThreadId(threadId)
+    setDocumentId(documentIdsByThread[threadId] || null)
+    setUploadedFileName('')
     setMessages([])
     setError('')
     setIsLoadingHistory(true)
     setSidebarOpen(false)
 
     try {
-      const { data } = await axios.get(
-        `${API_URL}/threads/${encodeURIComponent(threadId)}/messages`,
-        {
-          params: { user_id: USER_ID },
-          signal: controller.signal,
-        },
-      )
+      const { data } = await api.get(`/threads/${encodeURIComponent(threadId)}/messages`, {
+        signal: controller.signal,
+      })
       setMessages(
         data.map((message) => ({
           id: message.id,
@@ -119,10 +121,43 @@ export default function ChatPage() {
     }
   }
 
+  async function uploadDocument(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      setError('Please select a PDF file.')
+      return
+    }
+
+    const formData = new FormData()
+    formData.append('file', file)
+    if (activeThreadId) formData.append('thread_id', activeThreadId)
+
+    setError('')
+    setIsUploading(true)
+    try {
+      const { data } = await api.post('/chat/upload', formData)
+      setActiveThreadId(data.thread_id)
+      setDocumentId(data.document_id)
+      setDocumentIdsByThread((current) => ({
+        ...current,
+        [data.thread_id]: data.document_id,
+      }))
+      setUploadedFileName(file.name)
+      await refreshThreads()
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Could not process this PDF.'))
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
   async function sendMessage(event) {
     event.preventDefault()
     const text = question.trim()
-    if (!text || isTyping || isLoadingHistory) return
+    if (!text || isTyping || isLoadingHistory || isUploading) return
 
     setMessages((current) => [
       ...current.filter((message) => message.id !== 'welcome'),
@@ -133,10 +168,10 @@ export default function ChatPage() {
     setIsTyping(true)
 
     try {
-      const { data } = await axios.post(`${API_URL}/chat/`, {
+      const { data } = await api.post('/chat/', {
         question: text,
-        user_id: USER_ID,
         thread_id: activeThreadId,
+        document_id: documentId,
       })
       if (typeof data.answer !== 'string' || !data.answer.trim()) {
         throw new Error('The assistant returned an empty response. Please try again.')
@@ -163,7 +198,7 @@ export default function ChatPage() {
         threads={threads}
         activeThreadId={activeThreadId}
         isOpen={sidebarOpen}
-        isBusy={isTyping}
+        isBusy={isTyping || isUploading}
         onNewChat={startNewChat}
         onSelectThread={selectThread}
         onClose={() => setSidebarOpen(false)}
@@ -231,7 +266,35 @@ export default function ChatPage() {
               {error}
             </p>
           )}
+          {uploadedFileName && (
+            <p className="mx-auto mb-2 flex max-w-4xl items-center gap-1.5 text-xs text-slate-500">
+              <span aria-hidden="true">📄</span>
+              <span className="max-w-[18rem] truncate">{uploadedFileName}</span>
+            </p>
+          )}
+          {isUploading && (
+            <p role="status" className="mx-auto mb-2 max-w-4xl text-xs text-indigo-600">
+              Processing PDF…
+            </p>
+          )}
           <form onSubmit={sendMessage} className="mx-auto flex max-w-4xl items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={uploadDocument}
+              className="hidden"
+              aria-label="Upload a PDF"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isTyping || isLoadingHistory || isUploading}
+              aria-label="Attach a PDF"
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Paperclip size={17} />
+            </button>
             <input
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
@@ -241,7 +304,7 @@ export default function ChatPage() {
             />
             <button
               type="submit"
-              disabled={!question.trim() || isTyping || isLoadingHistory}
+              disabled={!question.trim() || isTyping || isLoadingHistory || isUploading}
               aria-label="Send message"
               className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
             >

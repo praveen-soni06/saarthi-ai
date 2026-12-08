@@ -6,8 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class ChatRequest(BaseModel):
     question: str
-    user_id: str
     thread_id: str | None = None
+    document_id: str | None = None
 
 
 class ChatResponse(BaseModel):
