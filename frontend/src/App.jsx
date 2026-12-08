@@ -33,6 +33,8 @@ import AuthPage from './features/auth/AuthPage'
 import ExpenseDashboard from './features/expenses/ExpenseDashboard'
 import GroupDetailPage from './features/expenses/GroupDetailPage'
 import ExpensesPage from './features/expenses/ExpensesPage'
+import GroupsPage from './features/groups/GroupsPage'
+import ChatRoom from './features/groups/ChatRoom'
 
 const navigation = [
   { label: 'Dashboard', path: '/dashboard', icon: Home },
@@ -411,18 +413,6 @@ function BusTracking() {
   )
 }
 
-function ChatGroupsComingSoon() {
-  return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-      <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-sky-50 text-sky-600">
-        <Users size={22} />
-      </span>
-      <h1 className="mt-4 text-xl font-bold text-slate-900">Chat groups</h1>
-      <p className="mt-2 text-sm text-slate-500">Group conversations are coming soon.</p>
-    </section>
-  )
-}
-
 function App() {
   return (
     <BrowserRouter>
@@ -433,7 +423,8 @@ function App() {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/chat" element={<ChatPage />} />
-          <Route path="/groups" element={<ChatGroupsComingSoon />} />
+          <Route path="/groups" element={<GroupsPage />} />
+          <Route path="/groups/:groupId" element={<ChatRoom />} />
           <Route path="/expenses" element={<ExpenseDashboard />} />
           <Route path="/expenses/groups/:groupId" element={<GroupDetailPage />} />
           <Route path="/expenses/personal" element={<ExpensesPage />} />
