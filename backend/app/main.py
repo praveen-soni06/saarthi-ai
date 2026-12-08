@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.core.database import create_database_tables
-from app.api import chat
+from app.api import auth, chat, expense
 
 
 @asynccontextmanager
@@ -27,6 +27,8 @@ app.add_middleware(
 
 app.include_router(chat.router, prefix="/chat", tags=["Chatbot"])
 app.include_router(chat.threads_router, tags=["Chat history"])
+app.include_router(auth.router)
+app.include_router(expense.router, tags=["Expenses"])
 
 
 @app.get("/")

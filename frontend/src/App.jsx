@@ -12,7 +12,6 @@ import {
   Home,
   MapPin,
   MessageCircle,
-  Plus,
   Sparkles,
   Users,
   Wallet,
@@ -28,7 +27,12 @@ import {
   useNavigate,
 } from 'react-router-dom'
 import './App.css'
+import useAuth from './context/useAuth'
 import ChatPage from './features/chatbot/ChatPage'
+import AuthPage from './features/auth/AuthPage'
+import ExpenseDashboard from './features/expenses/ExpenseDashboard'
+import GroupDetailPage from './features/expenses/GroupDetailPage'
+import ExpensesPage from './features/expenses/ExpensesPage'
 
 const navigation = [
   { label: 'Dashboard', path: '/dashboard', icon: Home },
@@ -152,7 +156,10 @@ function MobileNavigation() {
 
 function AppLayout() {
   const navigate = useNavigate()
+  const { user, signOut } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+
+  if (!user) return <Navigate to="/login" replace />
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -182,13 +189,18 @@ function AppLayout() {
               aria-expanded={menuOpen}
             >
               <span className="grid size-9 place-items-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
-                PS
+                {user.name
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((part) => part[0])
+                  .join('')
+                  .toUpperCase()}
               </span>
               <span className="hidden text-left sm:block">
                 <span className="block text-sm font-semibold leading-4 text-slate-800">
-                  Praveen Soni
+                  {user.name}
                 </span>
-                <span className="text-xs text-slate-500">Student</span>
+                <span className="text-xs text-slate-500">{user.email}</span>
               </span>
               <ChevronDown size={15} className="hidden text-slate-400 sm:block" />
             </button>
@@ -196,7 +208,10 @@ function AppLayout() {
               <div className="absolute right-4 top-[62px] z-40 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
                 <button
                   type="button"
-                  onClick={() => navigate('/login')}
+                  onClick={() => {
+                    signOut()
+                    navigate('/login', { replace: true })
+                  }}
                   className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-50"
                 >
                   Sign out
@@ -232,6 +247,7 @@ function PageHeading({ eyebrow, title, description, action }) {
 }
 
 function Dashboard() {
+  const { user } = useAuth()
   const [today] = useState(
     () =>
       new Intl.DateTimeFormat('en', {
@@ -245,7 +261,7 @@ function Dashboard() {
     <>
       <PageHeading
         eyebrow={today}
-        title="Good morning, Praveen!"
+        title={`Good morning, ${user.name}!`}
         description="Here’s what’s happening around your campus today."
       />
       <section aria-label="Campus tools" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -330,101 +346,6 @@ function Dashboard() {
   )
 }
 
-function Groups() {
-  const groups = [
-    { name: 'Design cohort', detail: '12 members · 3 new messages', initials: 'DC', color: 'bg-violet-100 text-violet-700' },
-    { name: 'Roommates', detail: '4 members · Last active 10m ago', initials: 'RM', color: 'bg-emerald-100 text-emerald-700' },
-    { name: 'Campus events', detail: '28 members · Last active yesterday', initials: 'CE', color: 'bg-amber-100 text-amber-700' },
-  ]
-  return (
-    <>
-      <PageHeading
-        eyebrow="Your people"
-        title="Groups"
-        description="Keep up with the conversations that matter."
-        action={
-          <button type="button" className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
-            <Plus size={17} /> New group
-          </button>
-        }
-      />
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {groups.map((group, index) => (
-          <button
-            type="button"
-            key={group.name}
-            className={`flex w-full items-center gap-4 p-5 text-left hover:bg-slate-50 ${index ? 'border-t border-slate-100' : ''}`}
-          >
-            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl text-sm font-bold ${group.color}`}>
-              {group.initials}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold text-slate-800">{group.name}</span>
-              <span className="mt-1 block truncate text-sm text-slate-500">{group.detail}</span>
-            </span>
-            <ArrowRight size={17} className="text-slate-400" />
-          </button>
-        ))}
-      </section>
-    </>
-  )
-}
-
-function Expenses() {
-  const friends = [
-    { name: 'Priya Mehta', detail: 'Paid for lunch · Today', amount: '+ ₹120.00', positive: true, initials: 'PM' },
-    { name: 'Rohan Das', detail: 'Movie tickets · Yesterday', amount: '− ₹350.00', positive: false, initials: 'RD' },
-    { name: 'Meera Iyer', detail: 'Groceries · Monday', amount: '+ ₹85.00', positive: true, initials: 'MI' },
-  ]
-  return (
-    <>
-      <PageHeading
-        eyebrow="Shared, not stressful"
-        title="Expenses"
-        description="See what you owe and keep up with shared costs."
-        action={
-          <button type="button" className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
-            <Plus size={17} /> Add expense
-          </button>
-        }
-      />
-      <section className="mb-5 rounded-2xl bg-indigo-600 p-6 text-white shadow-sm sm:p-8">
-        <p className="text-sm font-medium text-indigo-100">Your total balance</p>
-        <p className="mt-2 text-3xl font-bold">₹ 645.00</p>
-        <p className="mt-2 text-sm text-indigo-100">You are owed ₹205.00 · You owe ₹440.00</p>
-        <button type="button" className="mt-5 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">
-          Settle up
-        </button>
-      </section>
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 className="font-semibold text-slate-900">Recent activity</h2>
-            <p className="mt-1 text-sm text-slate-500">Your latest shared expenses</p>
-          </div>
-          <button type="button" className="text-sm font-semibold text-indigo-600">See all</button>
-        </div>
-        <div className="divide-y divide-slate-100">
-          {friends.map((friend) => (
-            <div key={friend.name} className="flex items-center gap-3 py-4">
-              <span className="grid size-10 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
-                {friend.initials}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-slate-800">{friend.name}</p>
-                <p className="mt-0.5 text-xs text-slate-500">{friend.detail}</p>
-              </div>
-              <span className={`text-sm font-semibold ${friend.positive ? 'text-emerald-600' : 'text-slate-700'}`}>
-                {friend.amount}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-    </>
-  )
-}
-
 function BusTracking() {
   return (
     <>
@@ -490,100 +411,15 @@ function BusTracking() {
   )
 }
 
-function AuthPage({ signup = false }) {
-  const navigate = useNavigate()
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-
-  function handleSubmit(event) {
-    event.preventDefault()
-    navigate('/dashboard')
-  }
-
+function ChatGroupsComingSoon() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:p-9">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <Brand />
-          <h1 className="mt-7 text-2xl font-bold tracking-tight text-slate-900">
-            {signup ? 'Create your account' : 'Welcome back'}
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            {signup ? 'Join your campus community with Saarthi.' : 'Sign in to your campus companion.'}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate('/dashboard')}
-          className="flex h-11 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-        >
-          <span className="text-base font-bold text-indigo-600">G</span>
-          Continue with Google
-        </button>
-        <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
-          <span className="h-px flex-1 bg-slate-200" /> OR CONTINUE WITH EMAIL <span className="h-px flex-1 bg-slate-200" />
-        </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {signup && (
-            <label className="block text-sm font-medium text-slate-700">
-              Full name
-              <input
-                required
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Your name"
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
-              />
-            </label>
-          )}
-          <label className="block text-sm font-medium text-slate-700">
-            College email
-            <input
-              required
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@college.edu"
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
-            />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Password
-            <input
-              required
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Enter your password"
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
-            />
-          </label>
-          {!signup && (
-            <div className="flex justify-end">
-              <button type="button" className="text-xs font-semibold text-indigo-600 hover:text-indigo-700">
-                Forgot password?
-              </button>
-            </div>
-          )}
-          <button
-            type="submit"
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-semibold text-white transition hover:bg-indigo-700"
-          >
-            {signup ? 'Create account' : 'Sign in'} <ArrowRight size={16} />
-          </button>
-        </form>
-        <p className="mt-6 text-center text-sm text-slate-500">
-          {signup ? 'Already have an account?' : "Don't have an account?"}{' '}
-          <Link to={signup ? '/login' : '/signup'} className="font-semibold text-indigo-600 hover:text-indigo-700">
-            {signup ? 'Sign in' : 'Sign up'}
-          </Link>
-        </p>
-        <p className="mt-6 text-center text-xs leading-5 text-slate-400">
-          By continuing, you agree to our Terms of Service and Privacy Policy.
-        </p>
-      </section>
-    </main>
+    <section className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+      <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-sky-50 text-sky-600">
+        <Users size={22} />
+      </span>
+      <h1 className="mt-4 text-xl font-bold text-slate-900">Chat groups</h1>
+      <p className="mt-2 text-sm text-slate-500">Group conversations are coming soon.</p>
+    </section>
   )
 }
 
@@ -597,8 +433,10 @@ function App() {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/chat" element={<ChatPage />} />
-          <Route path="/groups" element={<Groups />} />
-          <Route path="/expenses" element={<Expenses />} />
+          <Route path="/groups" element={<ChatGroupsComingSoon />} />
+          <Route path="/expenses" element={<ExpenseDashboard />} />
+          <Route path="/expenses/groups/:groupId" element={<GroupDetailPage />} />
+          <Route path="/expenses/personal" element={<ExpensesPage />} />
           <Route path="/bus" element={<BusTracking />} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
